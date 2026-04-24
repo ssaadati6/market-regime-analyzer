@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Interactive Market Regime Network</title>
+<style>
+  body { margin:0; font-family: Arial, sans-serif; background:#f6f7fb; }
+  #wrap { width:100%; height:100vh; position:relative; overflow:hidden; }
+  svg { width:100%; height:100%; display:block; background:#f6f7fb; }
+  path.link0 { fill:none; stroke:#7f7f7f; stroke-width:3px; stroke-dasharray:none; opacity:.9; }
+  path.link1 { fill:none; stroke:#0a8f20; stroke-width:2px; stroke-dasharray:9,7; opacity:.95; }
+  circle.nodeCircle { stroke:#111; stroke-width:1.5px; cursor:grab; }
+  circle.nodeCircle.pinned { stroke-width:3px; }
+  text.nodelabel { fill:#213b63; font-weight:700; pointer-events:none; }
+  #tooltip { position:absolute; pointer-events:none; opacity:0; background:rgba(17,24,39,.96); color:#fff; padding:10px 12px; border-radius:8px; font-size:13px; line-height:1.35; max-width:320px; box-shadow:0 8px 24px rgba(0,0,0,.18); }
+  #panel { position:absolute; left:16px; top:16px; background:rgba(255,255,255,.92); padding:14px 16px; border-radius:12px; box-shadow:0 8px 24px rgba(0,0,0,.08); width:320px; }
+  #panel h1 { margin:0 0 8px 0; font-size:20px; color:#1f2937; }
+  #panel p { margin:6px 0; color:#334155; font-size:13px; }
+  #legend { margin-top:10px; display:grid; grid-template-columns: 14px auto; gap:8px 10px; align-items:center; font-size:12px; color:#334155; }
+  .swatch { width:14px; height:14px; border-radius:50%; border:1px solid #111; }
+  .lineSwatch { width:14px; height:0; border-top:3px solid #7f7f7f; }
+  .lineSwatchDashed { width:14px; height:0; border-top:3px dashed #0a8f20; }
+  #credit { position:absolute; right:18px; top:18px; color:#1f2937; font-weight:700; background:rgba(255,255,255,.8); padding:8px 10px; border-radius:10px; box-shadow:0 4px 12px rgba(0,0,0,.06); }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="panel">
+    <h1>Interactive Market Regime Network</h1>
+    <p>Drag nodes to pin them. Double-click a node to release it. Scroll to zoom and drag the background to pan.</p>
+    <p>Regime nodes are larger when they cover more months and deeper stress. Darker blue regimes have higher equity volatility.</p>
+    <div id="legend">
+      <div class="swatch" style="background:#6baed6"></div><div>Detected regime</div>
+      <div class="swatch" style="background:#ffd166"></div><div>Macro environment</div>
+      <div class="swatch" style="background:#90be6d"></div><div>Asset behavior</div>
+      <div class="lineSwatch"></div><div>Strong relationship</div>
+      <div class="lineSwatchDashed"></div><div>Weak / transition relationship</div>
+    </div>
+  </div>
+  <div id="credit">ssaadati6</div>
+  <div id="tooltip"></div>
+</div>
+<script src="https://d3js.org/d3.v5.min.js"></script>
+<script>
+const graph = {"nodes": [{"id": "Regime 0", "label": "Regime 0", "group": "regime", "size": 125.0, "fill": "#dbe9f6", "stroke": "#111", "tooltip": "Regime 0<br>Months: 65<br>Avg equity return: 0.98%<br>Approx bond return: 0.54%<br>Equity vol: 10.43%<br>Dominant macro: Mixed / Transition<br>Dominant behavior: Equity Leadership"}, {"id": "Regime 1", "label": "Regime 1", "group": "regime", "size": 60.2, "fill": "#08519c", "stroke": "#111", "tooltip": "Regime 1<br>Months: 16<br>Avg equity return: 0.78%<br>Approx bond return: -0.53%<br>Equity vol: 19.83%<br>Dominant macro: Inflation Shock<br>Dominant behavior: Equity Leadership"}, {"id": "Regime 2", "label": "Regime 2", "group": "regime", "size": 72.3, "fill": "#6baed6", "stroke": "#111", "tooltip": "Regime 2<br>Months: 27<br>Avg equity return: 1.55%<br>Approx bond return: -0.48%<br>Equity vol: 17.23%<br>Dominant macro: Mixed / Transition<br>Dominant behavior: Equity Leadership"}, {"id": "Inflation Shock", "label": "Inflation Shock", "group": "macro", "size": 18, "fill": "#ffd166", "stroke": "#111", "tooltip": "Macro environment: Inflation Shock"}, {"id": "Mixed / Transition", "label": "Mixed / Transition", "group": "macro", "size": 18, "fill": "#ffd166", "stroke": "#111", "tooltip": "Macro environment: Mixed / Transition"}, {"id": "Policy Easing", "label": "Policy Easing", "group": "macro", "size": 18, "fill": "#ffd166", "stroke": "#111", "tooltip": "Macro environment: Policy Easing"}, {"id": "Recession", "label": "Recession", "group": "macro", "size": 18, "fill": "#ffd166", "stroke": "#111", "tooltip": "Macro environment: Recession"}, {"id": "Stable Growth", "label": "Stable Growth", "group": "macro", "size": 18, "fill": "#ffd166", "stroke": "#111", "tooltip": "Macro environment: Stable Growth"}, {"id": "Bond Leadership", "label": "Bond Leadership", "group": "behavior", "size": 16, "fill": "#90be6d", "stroke": "#111", "tooltip": "Asset behavior: Bond Leadership"}, {"id": "Cross-Asset Stress", "label": "Cross-Asset Stress", "group": "behavior", "size": 16, "fill": "#90be6d", "stroke": "#111", "tooltip": "Asset behavior: Cross-Asset Stress"}, {"id": "Equity Leadership", "label": "Equity Leadership", "group": "behavior", "size": 16, "fill": "#90be6d", "stroke": "#111", "tooltip": "Asset behavior: Equity Leadership"}, {"id": "Flight to Safety", "label": "Flight to Safety", "group": "behavior", "size": 16, "fill": "#90be6d", "stroke": "#111", "tooltip": "Asset behavior: Flight to Safety"}], "links": [{"source": "Regime 0", "target": "Mixed / Transition", "value": 1, "weight": 0.3846, "type": "macro-share", "tooltip": "Regime 0 → Mixed / Transition: 38.5% of months"}, {"source": "Regime 0", "target": "Policy Easing", "value": 1, "weight": 0.3231, "type": "macro-share", "tooltip": "Regime 0 → Policy Easing: 32.3% of months"}, {"source": "Regime 0", "target": "Stable Growth", "value": 1, "weight": 0.2769, "type": "macro-share", "tooltip": "Regime 0 → Stable Growth: 27.7% of months"}, {"source": "Regime 0", "target": "Recession", "value": 1, "weight": 0.0154, "type": "macro-share", "tooltip": "Regime 0 → Recession: 1.5% of months"}, {"source": "Regime 0", "target": "Equity Leadership", "value": 0, "weight": 0.6462, "type": "behavior-share", "tooltip": "Regime 0 → Equity Leadership: 64.6% of months"}, {"source": "Regime 0", "target": "Flight to Safety", "value": 1, "weight": 0.1692, "type": "behavior-share", "tooltip": "Regime 0 → Flight to Safety: 16.9% of months"}, {"source": "Regime 0", "target": "Cross-Asset Stress", "value": 1, "weight": 0.1077, "type": "behavior-share", "tooltip": "Regime 0 → Cross-Asset Stress: 10.8% of months"}, {"source": "Regime 0", "target": "Bond Leadership", "value": 1, "weight": 0.0769, "type": "behavior-share", "tooltip": "Regime 0 → Bond Leadership: 7.7% of months"}, {"source": "Regime 1", "target": "Inflation Shock", "value": 0, "weight": 0.6875, "type": "macro-share", "tooltip": "Regime 1 → Inflation Shock: 68.8% of months"}, {"source": "Regime 1", "target": "Mixed / Transition", "value": 1, "weight": 0.3125, "type": "macro-share", "tooltip": "Regime 1 → Mixed / Transition: 31.2% of months"}, {"source": "Regime 1", "target": "Equity Leadership", "value": 1, "weight": 0.5625, "type": "behavior-share", "tooltip": "Regime 1 → Equity Leadership: 56.2% of months"}, {"source": "Regime 1", "target": "Cross-Asset Stress", "value": 1, "weight": 0.4375, "type": "behavior-share", "tooltip": "Regime 1 → Cross-Asset Stress: 43.8% of months"}, {"source": "Regime 2", "target": "Mixed / Transition", "value": 1, "weight": 0.4074, "type": "macro-share", "tooltip": "Regime 2 → Mixed / Transition: 40.7% of months"}, {"source": "Regime 2", "target": "Inflation Shock", "value": 1, "weight": 0.2593, "type": "macro-share", "tooltip": "Regime 2 → Inflation Shock: 25.9% of months"}, {"source": "Regime 2", "target": "Policy Easing", "value": 1, "weight": 0.1852, "type": "macro-share", "tooltip": "Regime 2 → Policy Easing: 18.5% of months"}, {"source": "Regime 2", "target": "Stable Growth", "value": 1, "weight": 0.1111, "type": "macro-share", "tooltip": "Regime 2 → Stable Growth: 11.1% of months"}, {"source": "Regime 2", "target": "Recession", "value": 1, "weight": 0.037, "type": "macro-share", "tooltip": "Regime 2 → Recession: 3.7% of months"}, {"source": "Regime 2", "target": "Equity Leadership", "value": 1, "weight": 0.5926, "type": "behavior-share", "tooltip": "Regime 2 → Equity Leadership: 59.3% of months"}, {"source": "Regime 2", "target": "Cross-Asset Stress", "value": 1, "weight": 0.2593, "type": "behavior-share", "tooltip": "Regime 2 → Cross-Asset Stress: 25.9% of months"}, {"source": "Regime 2", "target": "Flight to Safety", "value": 1, "weight": 0.0741, "type": "behavior-share", "tooltip": "Regime 2 → Flight to Safety: 7.4% of months"}, {"source": "Regime 2", "target": "Bond Leadership", "value": 1, "weight": 0.0741, "type": "behavior-share", "tooltip": "Regime 2 → Bond Leadership: 7.4% of months"}, {"source": "Regime 0", "target": "Regime 2", "value": 1, "weight": 0.0093, "type": "transition", "tooltip": "Transition Regime 0 ↔ Regime 2: 0.9% of month-to-month changes"}, {"source": "Regime 2", "target": "Regime 1", "value": 1, "weight": 0.0093, "type": "transition", "tooltip": "Transition Regime 2 ↔ Regime 1: 0.9% of month-to-month changes"}, {"source": "Regime 1", "target": "Regime 0", "value": 1, "weight": 0.0093, "type": "transition", "tooltip": "Transition Regime 1 ↔ Regime 0: 0.9% of month-to-month changes"}]};
+const width = window.innerWidth;
+const height = window.innerHeight;
+const svg = d3.select('#wrap').append('svg').attr('viewBox', [0,0,width,height]);
+const root = svg.append('g');
+const linkLayer = root.append('g').attr('id','links');
+const nodeLayer = root.append('g').attr('id','nodes');
+const tooltip = d3.select('#tooltip');
+
+svg.call(d3.zoom().scaleExtent([0.5, 2.5]).on('zoom', () => root.attr('transform', d3.event.transform)));
+
+const simulation = d3.forceSimulation(graph.nodes)
+  .force('link', d3.forceLink(graph.links).id(d => d.id).distance(d => d.type === 'transition' ? 170 : 125).strength(d => d.type === 'transition' ? 0.25 : (d.weight >= 0.6 ? 0.85 : 0.45)))
+  .force('charge', d3.forceManyBody().strength(d => d.group === 'regime' ? -900 : -420))
+  .force('center', d3.forceCenter(width / 2, height / 2))
+  .force('collision', d3.forceCollide().radius(d => d.size + 26).strength(0.95))
+  .force('x', d3.forceX(width / 2).strength(0.03))
+  .force('y', d3.forceY(height / 2).strength(0.03))
+  .alpha(1)
+  .alphaDecay(0.018)
+  .on('tick', ticked);
+
+const link = linkLayer.selectAll('path')
+  .data(graph.links)
+  .enter().append('path')
+  .attr('class', d => d.value === 0 ? 'link0' : 'link1')
+  .on('mousemove', function(d) {
+      tooltip.style('opacity', 1).html(d.tooltip)
+        .style('left', (d3.event.pageX + 14) + 'px')
+        .style('top', (d3.event.pageY - 18) + 'px');
+  })
+  .on('mouseout', () => tooltip.style('opacity', 0));
+
+const node = nodeLayer.selectAll('.node')
+  .data(graph.nodes)
+  .enter().append('g')
+  .attr('class','node')
+  .on('dblclick',function(d) {
+      d.fx = null; d.fy = null; d.fixed = false;
+      d3.select(this).select('circle').classed('pinned',false).attr('stroke','#111');
+      simulation.alpha(0.35).restart();
+  })
+  .call(d3.drag()
+    .on('start',dragstarted)
+    .on('drag',dragged)
+    .on('end',dragended));
+
+node.append('circle')
+  .attr('class','nodeCircle')
+  .attr('r', d => d.size)
+  .attr('fill', d => d.fill)
+  .on('mousemove',function(d) {
+      tooltip.style('opacity', 1).html(d.tooltip)
+        .style('left', (d3.event.pageX+14) + 'px')
+        .style('top', (d3.event.pageY-18) + 'px');
+  })
+  .on('mouseout', () => tooltip.style('opacity', 0));
+
+node.append('text')
+  .attr('class', 'nodelabel')
+  .attr('dx', d => d.size + 6)
+  .attr('dy', d => -(d.size + 4))
+  .style('font-size', d => d.group === 'regime' ? '18px' : '12px')
+  .text(d => d.label);
+
+function ticked() {
+  link.attr('d', function(d) {
+    const dx = d.target.x - d.source.x;
+    const dy = d.target.y - d.source.y;
+    const dr = Math.sqrt(dx * dx + dy * dy)*(d.type === 'transition' ? 1.6 : 1.15);
+    return 'M' + d.source.x + ',' + d.source.y + 'A' + dr + ',' + dr + ' 0 0,1 ' + d.target.x + ',' + d.target.y;
+  });
+  node.attr('transform', d => 'translate(' + d.x + ',' + d.y + ')');
+}
+
+function dragstarted(d) {
+  if (!d3.event.active) simulation.alphaTarget(0.3).restart();
+  d.fx = d.x; d.fy = d.y; d.fixed = true;
+  d3.select(this).select('circle').classed('pinned',true).attr('stroke','#ff7f0e');
+}
+function dragged(d) { d.fx = d3.event.x; d.fy = d3.event.y; }
+function dragended(d) {
+  if (!d3.event.active) simulation.alphaTarget(0);
+  d.fx = d3.event.x; d.fy = d3.event.y; d.fixed = true;
+}
+
+window.addEventListener('resize', function() {
+  const w = window.innerWidth, h = window.innerHeight;
+  svg.attr('viewBox', [0,0,w,h]);
+  simulation.force('center', d3.forceCenter(w/2, h/2));
+  simulation.force('x', d3.forceX(w/2).strength(0.03));
+  simulation.force('y', d3.forceY(h/2).strength(0.03));
+  simulation.alpha(0.25).restart();
+});
+</script>
+</body>
+</html>
